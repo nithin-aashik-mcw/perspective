@@ -360,16 +360,14 @@ jobs:
             # sccache instead of ccache on Windows: stable with MSVC, and
             # `RUSTC_WRAPPER` additionally caches the rust dependency graph
             # (rust-cache can't follow the `D:\psp-rust` redirect here).
-            #
-            # arm64 builds on `C:`, as only the x64 image is known to have a `D:`.
             - name: Python Build (Windows)
               run: |
                   New-Item -ItemType Directory -Path $env:CARGO_TARGET_DIR -Force
                   pnpm run build
               if: ${{ runner.os == 'Windows' }}
               env:
-                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
-                  PSP_CPP_BUILD_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-build
+                  CARGO_TARGET_DIR: D:\psp-rust
+                  PSP_CPP_BUILD_DIR: D:\psp-build
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "python"
                   PSP_ARCH: ${{ matrix.arch }}
@@ -387,7 +385,7 @@ jobs:
               if: ${{ runner.os == 'Windows' }}
               with:
                   name: perspective-python-dist-${{ matrix.arch}}-${{ matrix.os }}-${{ matrix.python-version }}
-                  path: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust\wheels\*.whl
+                  path: D:\psp-rust\wheels\*.whl
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               # if: ${{ runner.os != 'Windows' }}
@@ -487,7 +485,7 @@ jobs:
                   pnpm run build
               if: ${{ contains(matrix.os, 'windows') }}
               env:
-                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
+                  CARGO_TARGET_DIR: D:\psp-rust
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "rust"
                   PSP_USE_CCACHE: "1"
@@ -508,7 +506,7 @@ jobs:
                   pnpm run test
               if: ${{ contains(matrix.os, 'windows') }}
               env:
-                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
+                  CARGO_TARGET_DIR: D:\psp-rust
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "rust"
                   PSP_USE_CCACHE: "1"

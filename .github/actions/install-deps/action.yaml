@@ -246,8 +246,9 @@ runs:
         # versions pinned in `requirements.txt`, so they are built from source
         # once and cached. `PIP_FIND_LINKS` makes the install step below (and
         # any later `pip`) resolve to them.
-        - name: Setup Python wheel cache (aarch64 Windows)
-          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        - name: Restore Python wheel cache (aarch64 Windows)
+          id: wheel-cache
+          uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           if: ${{ inputs.skip_cache != 'true' && inputs.python == 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' }}
           with:
               path: ${{ runner.temp }}/win-arm64-wheels
@@ -262,9 +263,25 @@ runs:
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               "PIP_FIND_LINKS=$wheels" >> $env:GITHUB_ENV
 
+        # Saved here rather than at job end, so that a later failure doesn't
+        # discard the ~30min build.
+        - name: Save Python wheel cache (aarch64 Windows)
+          uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          if: ${{ inputs.skip_cache != 'true' && inputs.python == 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' && steps.wheel-cache.outputs.cache-hit != 'true' }}
+          with:
+              path: ${{ runner.temp }}/win-arm64-wheels
+              key: ${{ steps.wheel-cache.outputs.cache-primary-key }}
+
+        # Some transitive dependencies are compiled on arm64, and Git Bash's
+        # `link.exe` shadows the MSVC linker.
+        - name: Install Python dependencies (aarch64 Windows)
+          shell: pwsh
+          if: ${{ inputs.python == 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' }}
+          run: python -m pip install -r rust/perspective-python/requirements.txt
+
         - name: Install Python dependencies
           shell: bash
-          if: ${{ inputs.python == 'true' && inputs.manylinux == 'false'  }}
+          if: ${{ inputs.python == 'true' && inputs.manylinux == 'false' && !(runner.os == 'Windows' && runner.arch == 'ARM64') }}
           run: python -m pip install -r rust/perspective-python/requirements.txt
 
         - name: Install Python dependencies
