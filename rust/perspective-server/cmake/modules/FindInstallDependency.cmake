@@ -65,6 +65,13 @@ function(psp_build_dep name cmake_file)
             set(ARROW_ENABLE_THREADING ON)
         endif()
 
+        # Arrow defaults ARM64 to NEON, but its bundled xsimd does not detect
+        # NEON from MSVC's `_M_ARM64` and fails to compile.
+        if(MSVC_CXX_ARCHITECTURE_ID STREQUAL "ARM64")
+            set(ARROW_SIMD_LEVEL "NONE" CACHE STRING "" FORCE)
+            set(ARROW_RUNTIME_SIMD_LEVEL "NONE" CACHE STRING "" FORCE)
+        endif()
+
         add_subdirectory(${CMAKE_BINARY_DIR}/${name}-src/cpp/
             ${CMAKE_BINARY_DIR}/${name}-build
             EXCLUDE_FROM_ALL

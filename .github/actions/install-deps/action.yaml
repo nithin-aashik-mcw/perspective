@@ -83,7 +83,7 @@ runs:
           if: ${{ runner.os == 'Windows' }}
           uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
           with:
-              arch: ${{ inputs.arch == 'aarch64' && 'amd64_arm64' || 'x64' }}
+              arch: ${{ runner.arch == 'ARM64' && 'arm64' || inputs.arch == 'aarch64' && 'amd64_arm64' || 'x64' }}
 
         - name: Force Ninja generator (Windows)
           if: ${{ runner.os == 'Windows' }}
@@ -128,18 +128,19 @@ runs:
               restore-keys: |
                   ${{ runner.os }}-pip-
 
+        # Keyed by arch because `~/.cargo/bin` holds host binaries.
         - name: Setup cargo cache
           uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           if: ${{ inputs.skip_cache == 'false' && inputs.rust == 'true' && inputs.cargo_cache == 'true' }}
           with:
-              key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+              key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ hashFiles('**/Cargo.lock') }}
               path: |
                   ~/.cargo/bin/
                   ~/.cargo/registry/index/
                   ~/.cargo/registry/cache/
                   ~/.cargo/git/db/
               restore-keys: |
-                  ${{ runner.os }}-cargo-
+                  ${{ runner.os }}-${{ runner.arch }}-cargo-
 
         - name: ccache
           uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
@@ -197,6 +198,14 @@ runs:
               targets: aarch64-unknown-linux-gnu
               components: rust-src
 
+        - name: Install rust (aarch64 Windows)
+          uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+          if: ${{ inputs.rust == 'true' && inputs.arch == 'aarch64' && runner.os == 'Windows' }}
+          with:
+              toolchain: nightly-2026-11-14
+              targets: aarch64-pc-windows-msvc
+              components: rust-src
+
         # Did you see a CI error of the form:
         #
         #     error: failed to install component: 'clippy-preview-aarch64-unknown-linux-gnu',
@@ -232,6 +241,26 @@ runs:
         #   run: |
         #       git config --global --add safe.directory $GITHUB_WORKSPACE
         #       node tools/scripts/version.mjs --nightly
+
+        # `pyarrow`, `pandas` and `robyn` publish no `win_arm64` wheels for the
+        # versions pinned in `requirements.txt`, so they are built from source
+        # once and cached. `PIP_FIND_LINKS` makes the install step below (and
+        # any later `pip`) resolve to them.
+        - name: Setup Python wheel cache (aarch64 Windows)
+          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          if: ${{ inputs.skip_cache != 'true' && inputs.python == 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' }}
+          with:
+              path: ${{ runner.temp }}/win-arm64-wheels
+              key: ${{ runner.os }}-${{ runner.arch }}-wheels-${{ matrix.python-version }}-${{ hashFiles('rust/perspective-python/requirements.txt', 'tools/scripts/build_win_arm64_wheels.mjs') }}
+
+        - name: Build Python wheels (aarch64 Windows)
+          shell: pwsh
+          if: ${{ inputs.python == 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' }}
+          run: |
+              $wheels = Join-Path $env:RUNNER_TEMP "win-arm64-wheels"
+              node tools/scripts/build_win_arm64_wheels.mjs $wheels
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              "PIP_FIND_LINKS=$wheels" >> $env:GITHUB_ENV
 
         - name: Install Python dependencies
           shell: bash

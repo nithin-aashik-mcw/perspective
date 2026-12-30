@@ -279,6 +279,7 @@ jobs:
                     - ubuntu-22.04-arm
                     - macos-15
                     - windows-2025
+                    - windows-11-arm
                 arch:
                     - aarch64
                     - x86_64
@@ -299,11 +300,15 @@ jobs:
                 exclude:
                     - os: windows-2025
                       arch: aarch64
+                    - os: windows-11-arm
+                      arch: x86_64
                     - os: macos-15
                       is-release: false
                     - os: macos-15
                       arch: x86_64
                     - os: windows-2025
+                      is-release: false
+                    - os: windows-11-arm
                       is-release: false
                     - os: ubuntu-22.04
                       arch: aarch64
@@ -355,14 +360,16 @@ jobs:
             # sccache instead of ccache on Windows: stable with MSVC, and
             # `RUSTC_WRAPPER` additionally caches the rust dependency graph
             # (rust-cache can't follow the `D:\psp-rust` redirect here).
+            #
+            # arm64 builds on `C:`, as only the x64 image is known to have a `D:`.
             - name: Python Build (Windows)
               run: |
                   New-Item -ItemType Directory -Path $env:CARGO_TARGET_DIR -Force
                   pnpm run build
               if: ${{ runner.os == 'Windows' }}
               env:
-                  CARGO_TARGET_DIR: D:\psp-rust
-                  PSP_CPP_BUILD_DIR: D:\psp-build
+                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
+                  PSP_CPP_BUILD_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-build
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "python"
                   PSP_ARCH: ${{ matrix.arch }}
@@ -380,7 +387,7 @@ jobs:
               if: ${{ runner.os == 'Windows' }}
               with:
                   name: perspective-python-dist-${{ matrix.arch}}-${{ matrix.os }}-${{ matrix.python-version }}
-                  path: D:\psp-rust\wheels\*.whl
+                  path: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust\wheels\*.whl
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               # if: ${{ runner.os != 'Windows' }}
@@ -407,14 +414,24 @@ jobs:
                 os:
                     - ubuntu-22.04
                     - windows-2025
+                    - windows-11-arm
                 arch:
                     - x86_64
+                    - aarch64
                 node-version: [22.x]
                 is-release:
                     - ${{ startsWith(github.ref, 'refs/tags/v') || github.ref_name == 'master' || github.event.inputs.ci-full }}
                 exclude:
                     - os: windows-2025
                       is-release: false
+                    - os: windows-11-arm
+                      is-release: false
+                    - os: ubuntu-22.04
+                      arch: aarch64
+                    - os: windows-2025
+                      arch: aarch64
+                    - os: windows-11-arm
+                      arch: x86_64
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -470,7 +487,7 @@ jobs:
                   pnpm run build
               if: ${{ contains(matrix.os, 'windows') }}
               env:
-                  CARGO_TARGET_DIR: D:\psp-rust
+                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "rust"
                   PSP_USE_CCACHE: "1"
@@ -491,7 +508,7 @@ jobs:
                   pnpm run test
               if: ${{ contains(matrix.os, 'windows') }}
               env:
-                  CARGO_TARGET_DIR: D:\psp-rust
+                  CARGO_TARGET_DIR: ${{ matrix.os == 'windows-11-arm' && 'C:' || 'D:' }}\psp-rust
                   PSP_ROOT_DIR: ${{ github.workspace }}
                   PACKAGE: "rust"
                   PSP_USE_CCACHE: "1"
@@ -805,6 +822,12 @@ jobs:
                   name: perspective-python-dist-x86_64-windows-2025-${{ matrix.python-version }}
                   path: .
 
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref_name == 'master' || github.event.inputs.ci-full == 'true' }}
+              with:
+                  name: perspective-python-dist-aarch64-windows-11-arm-${{ matrix.python-version }}
+                  path: .
+
             - name: Build extension
               run: pnpm run build
               env:
@@ -991,6 +1014,7 @@ jobs:
                     - ubuntu-22.04-arm
                     - macos-15
                     - windows-2025
+                    - windows-11-arm
                 arch:
                     - x86_64
                     - aarch64
@@ -1007,12 +1031,16 @@ jobs:
                       is-release: false
                     - os: windows-2025
                       is-release: false
+                    - os: windows-11-arm
+                      is-release: false
                     - os: macos-15
                       arch: aarch64
                     - os: macos-15
                       arch: x86_64
                     - os: windows-2025
                       arch: aarch64
+                    - os: windows-11-arm
+                      arch: x86_64
                     - os: ubuntu-22.04
                       arch: aarch64
                     - os: ubuntu-22.04-arm
